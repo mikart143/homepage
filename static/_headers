@@ -1,12 +1,16 @@
-/assets/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-/icons/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-/og-image.png
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /*
   Cache-Control: public, max-age=0, must-revalidate
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   X-Frame-Options: DENY
+# "!" drops the value set above: matching rules are joined, not replaced.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/icons/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/og-image.png
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

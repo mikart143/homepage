@@ -8,7 +8,7 @@ Personal single-page portfolio for Michał Kruczek ([kruczek.dev](https://krucze
 - `@sveltejs/adapter-static`, single prerendered page
 - Tailwind CSS v4 via `@tailwindcss/vite`, plus custom background animations
 - ESLint, Prettier, `svelte-check`
-- Hosted on Cloudflare Pages (project `homepage`)
+- Hosted on Cloudflare Workers static assets (Worker `homepage`, no script)
 
 ## Project Layout
 
@@ -18,11 +18,12 @@ Personal single-page portfolio for Michał Kruczek ([kruczek.dev](https://krucze
 - Components: [src/lib/components](src/lib/components) (Hero, ImportantLinks, Services, Contact, GlassSection, PlasmaBackground)
 - Styles: [src/app.css](src/app.css) (Tailwind import, background animations, reduced-motion rule)
 - Static files (assets, icons, `robots.txt`, `sitemap.xml`): [static](static)
+- Hosting config: [wrangler.jsonc](wrangler.jsonc)
 - Build config (adapter, Tailwind plugin): [vite.config.ts](vite.config.ts) (SvelteKit 3 no longer reads `svelte.config.js`)
 
 ## Prerequisites
 
-- Node.js, see [.nvmrc](.nvmrc) (SvelteKit 3 needs >= 22.17)
+- Node.js, see [.nvmrc](.nvmrc) (Wrangler needs >= 22.19)
 
 ## Quickstart
 
@@ -40,7 +41,7 @@ Personal single-page portfolio for Michał Kruczek ([kruczek.dev](https://krucze
 
 ## Deployment
 
-Pushing to `main` runs [deploy.yaml](.github/workflows/deploy.yaml): `npm ci`, `npm run build`, then `wrangler pages deploy build --project-name=homepage`. It needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets. Run it manually with the `dry_run` input to pass `--dry-run`.
+Pushing to `main` runs [deploy.yaml](.github/workflows/deploy.yaml): `npm ci`, `npm run build`, then `wrangler deploy` with [wrangler.jsonc](wrangler.jsonc). It needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets. Run it manually with the `dry_run` input to pass `--dry-run`.
 
 There is no versioning or automated release; [CHANGELOG.md](CHANGELOG.md) is kept as history of the Rust/Leptos era only.
 

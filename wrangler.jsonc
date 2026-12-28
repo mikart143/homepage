@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "homepage",
+  "compatibility_date": "2026-12-28",
+  // Static files only, no Worker script.
+  "assets": {
+    "directory": "./build",
+    // Unknown paths show the page, as on Cloudflare Pages.
+    "not_found_handling": "single-page-application"
+  },
+  "workers_dev": true,
+  "preview_urls": false
+}
