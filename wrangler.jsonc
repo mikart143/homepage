@@ -8,6 +8,10 @@
     // Unknown paths show the page, as on Cloudflare Pages.
     "not_found_handling": "single-page-application"
   },
+  "routes": [
+    { "pattern": "kruczek.dev", "custom_domain": true },
+    { "pattern": "kruczek.info", "custom_domain": true }
+  ],
   "workers_dev": true,
   "preview_urls": false
 }
