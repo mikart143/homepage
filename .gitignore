@@ -302,6 +302,9 @@ dist
 # SvelteKit build / generate output
 .svelte-kit
 
+# Wrangler local state
+.wrangler
+
 ### VisualStudioCode ###
 .vscode/*
 !.vscode/settings.json
