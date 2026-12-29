@@ -38,12 +38,14 @@ Personal single-page portfolio for Michał Kruczek ([kruczek.dev](https://krucze
 - Lint: `npm run lint`
 - Format: `npm run format` (check only: `npm run format:check`)
 - Dependency audit: `npm audit --omit=dev`
+- Browser test: `npm run build`, then `npm test` (once before: `npx playwright install --only-shell chromium`)
 
 ## Deployment
 
-Pushing to `main` runs [deploy.yaml](.github/workflows/deploy.yaml): `npm ci`, `npm run build`, then `wrangler deploy` with [wrangler.jsonc](wrangler.jsonc). It needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets. Run it manually with the `dry_run` input to pass `--dry-run`.
+Push to `main`. [verify.yml](.github/workflows/verify.yml) tests and scans; when it is green, [release.yml](.github/workflows/release.yml) deploys the tested build, checks the live sites and creates the version. It needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 
-There is no versioning or automated release; [CHANGELOG.md](CHANGELOG.md) is kept as history of the Rust/Leptos era only.
+- **Versions** come from the commit messages ([Conventional Commits](https://www.conventionalcommits.org/)) and are listed under [Releases](https://github.com/mikart143/homepage/releases). [CHANGELOG.md](CHANGELOG.md) is history of the Rust/Leptos era only.
+- **Roll back**: start `Release` by hand with an older commit. Builds are kept for 30 days.
 
 ## Customization
 

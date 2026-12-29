@@ -1,0 +1,11 @@
+{
+  "name": "release",
+  "private": true,
+  "description": "Creates versions and GitHub releases from commit messages. Apart from the app, because it needs a newer Node.",
+  "engines": {
+    "node": ">=26.13"
+  },
+  "devDependencies": {
+    "semantic-release": "26.0.3"
+  }
+}

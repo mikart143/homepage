@@ -1,0 +1,109 @@
+# Deploys the build that a green `Verify` run on `main` tested, without rebuilding it, checks
+# that the live site serves exactly those files, then creates the version and its GitHub
+# release from the commit messages. To roll back, start it by hand with an older commit;
+# builds are kept for 30 days.
+name: Release
+
+on:
+  workflow_run:
+    workflows: [Verify]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit to deploy. Empty means the latest on main.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy and verify
+    # The branch filter above also matches a fork's pull request from a branch named `main`.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event != 'pull_request')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Finding the green run and downloading its build.
+      actions: read
+    # On the job, so that a skipped run never replaces a waiting deployment. An active
+    # deployment is never cut off.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    outputs:
+      sha: ${{ steps.build.outputs.sha }}
+    steps:
+      - name: Find the tested build
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.event.workflow_run.head_sha || inputs.commit || github.sha }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || fail "Start this workflow from main."
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT" --jq .sha)" || fail "Unknown commit: $COMMIT"
+          run="${RUN:-$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/verify.yml/runs?branch=main&status=success&head_sha=$sha" \
+            --jq '[.workflow_runs[] | select(.event != "pull_request")][0].id // empty')}"
+          [ -n "$run" ] || fail "No green 'Verify' run on main for $sha."
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "Deploying $sha from run $run" >> "$GITHUB_STEP_SUMMARY"
+      # The hosting settings and the live check come from the commit being deployed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.build.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web
+          path: build
+          run-id: ${{ steps.build.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Install Wrangler
+        run: npm ci
+      - name: Deploy to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          COMMIT: ${{ steps.build.outputs.sha }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: npx wrangler deploy --message "$COMMIT"
+      - name: Check the live site
+        run: node tests/verify-deployment.mjs https://kruczek.dev https://kruczek.info
+
+  # Only for the newest commit, so not for a rollback.
+  version:
+    name: Version and GitHub release
+    needs: deploy
+    if: needs.deploy.outputs.sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # The whole history, for the commits since the last version tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: release/.nvmrc
+      - name: Install semantic-release
+        run: npm ci --prefix release
+      - name: Create the version
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: release/node_modules/.bin/semantic-release
