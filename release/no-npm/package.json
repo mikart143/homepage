@@ -1,0 +1,6 @@
+{
+  "name": "no-npm",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stands in for @semantic-release/npm. Nothing here is published to npm, and the real one brings the whole npm CLI and its security alerts."
+}
