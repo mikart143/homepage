@@ -42,7 +42,7 @@ Personal single-page portfolio for Michał Kruczek ([kruczek.dev](https://krucze
 
 ## Deployment
 
-Push to `main`. [verify.yml](.github/workflows/verify.yml) tests and scans; when it is green, [release.yml](.github/workflows/release.yml) deploys the tested build, checks the live sites and creates the version. It needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
+Push to `main`. [release.yml](.github/workflows/release.yml) tests and scans, deploys the tested build, checks the live sites and creates the version. It needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 
 - **Versions** come from the commit messages ([Conventional Commits](https://www.conventionalcommits.org/)) and are listed under [Releases](https://github.com/mikart143/homepage/releases). [CHANGELOG.md](CHANGELOG.md) is history of the Rust/Leptos era only.
 - **Roll back**: start `Release` by hand with an older commit. Builds are kept for 30 days.

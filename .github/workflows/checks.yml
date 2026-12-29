@@ -1,23 +1,12 @@
-# Tests and scans every push to `main`, every Dependabot pull request, and `main` once a
-# week. It never deploys: `release.yml` starts when this is green on `main`.
-name: Verify
+# Everything that must pass before a change is merged or deployed. Called by
+# `pull-request.yml` and `release.yml`, so both always check the same.
+name: Checks
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-  schedule:
-    - cron: '31 9 * * 6'
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
-
-# One run at a time per branch: a newer push replaces the active run.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   test:
@@ -108,32 +97,3 @@ jobs:
         with:
           sarif_file: trivy.sarif
           category: trivy
-
-  # Merges minor and patch updates that passed everything above. Major ones wait for a person.
-  merge-dependabot:
-    name: Merge Dependabot update
-    needs: [test, codeql, trivy]
-    if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-      pull-requests: write
-      # Starting `Verify` on main: GitHub starts nothing by itself after a merge by a workflow.
-      actions: write
-    steps:
-      - uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-        id: update
-      - name: Merge
-        if: contains(fromJSON('["version-update:semver-minor", "version-update:semver-patch"]'), steps.update.outputs.update-type)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          NUMBER: ${{ github.event.pull_request.number }}
-          TITLE: ${{ github.event.pull_request.title }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        # Only the commit that was tested. No body, because a changelog in it could read as a
-        # breaking change of ours.
-        run: |
-          gh pr merge "$NUMBER" --squash --match-head-commit "$HEAD" --subject "$TITLE (#$NUMBER)" --body ""
-          gh workflow run verify.yml --ref main

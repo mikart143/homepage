@@ -1,18 +1,18 @@
-# Deploys the build that a green `Verify` run on `main` tested, without rebuilding it, checks
-# that the live site serves exactly those files, then creates the version and its GitHub
-# release from the commit messages. To roll back, start it by hand with an older commit;
-# builds are kept for 30 days.
+# Every push to `main` ends here: checks, then deploys the build they tested, compares the live
+# site with it, and creates the version and its GitHub release from the commit messages. Also
+# runs once a week, for newly found vulnerabilities. To roll back, start it by hand with an
+# older commit; builds are kept for 30 days.
 name: Release
 
 on:
-  workflow_run:
-    workflows: [Verify]
-    types: [completed]
+  push:
     branches: [main]
+  schedule:
+    - cron: '31 9 * * 6'
   workflow_dispatch:
     inputs:
       commit:
-        description: Commit to deploy. Empty means the latest on main.
+        description: An older commit to roll back to. Empty checks and deploys the latest.
         required: false
         type: string
 
@@ -20,40 +20,60 @@ permissions:
   contents: read
 
 jobs:
+  checks:
+    name: Checks
+    if: ${{ !inputs.commit }}
+    permissions:
+      contents: read
+      security-events: write
+    # A newer push stops these checks. The group is on the job, not the workflow, so that it
+    # never stops a deployment.
+    concurrency:
+      group: checks-${{ github.ref }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/checks.yml
+
   deploy:
     name: Deploy and verify
-    # The branch filter above also matches a fork's pull request from a branch named `main`.
+    needs: checks
+    # A rollback has no checks: its build passed them before.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event != 'pull_request')
+      !cancelled() && (needs.checks.result == 'success' ||
+      (needs.checks.result == 'skipped' && inputs.commit))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
-      # Finding the green run and downloading its build.
+      # Finding and downloading the build.
       actions: read
-    # On the job, so that a skipped run never replaces a waiting deployment. An active
-    # deployment is never cut off.
+    # One deployment at a time: a newer one waits, and an active one is never cut off.
     concurrency:
       group: deploy
       cancel-in-progress: false
-    outputs:
-      sha: ${{ steps.build.outputs.sha }}
     steps:
       - name: Find the tested build
         id: build
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ github.event.workflow_run.head_sha || inputs.commit || github.sha }}
-          RUN: ${{ github.event.workflow_run.id }}
+          ROLLBACK: ${{ inputs.commit }}
         run: |
           fail() { echo "::error::$1"; exit 1; }
           [ "$GITHUB_REF" = refs/heads/main ] || fail "Start this workflow from main."
-          sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT" --jq .sha)" || fail "Unknown commit: $COMMIT"
-          run="${RUN:-$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/verify.yml/runs?branch=main&status=success&head_sha=$sha" \
-            --jq '[.workflow_runs[] | select(.event != "pull_request")][0].id // empty')}"
-          [ -n "$run" ] || fail "No green 'Verify' run on main for $sha."
+          sha="$GITHUB_SHA"
+          run="$GITHUB_RUN_ID"
+          if [ -n "$ROLLBACK" ]; then
+            sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$ROLLBACK" --jq .sha)" || fail "Unknown commit: $ROLLBACK"
+            run=""
+            # The newest green run on main that still has the build of that commit.
+            for id in $(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=web&per_page=100" \
+              --jq ".artifacts[] | select(.expired | not) | .workflow_run | select(.head_sha == \"$sha\" and .head_branch == \"main\") | .id"); do
+              if [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq .conclusion)" = success ]; then
+                run="$id"
+                break
+              fi
+            done
+            [ -n "$run" ] || fail "No green run on main still has a build of $sha."
+          fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "Deploying $sha from run $run" >> "$GITHUB_STEP_SUMMARY"
@@ -83,11 +103,11 @@ jobs:
       - name: Check the live site
         run: node tests/verify-deployment.mjs https://kruczek.dev https://kruczek.info
 
-  # Only for the newest commit, so not for a rollback.
+  # Not for a rollback. After a newer push it does nothing, and that push's run versions both.
   version:
     name: Version and GitHub release
     needs: deploy
-    if: needs.deploy.outputs.sha == github.sha
+    if: ${{ !inputs.commit }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

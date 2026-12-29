@@ -1,0 +1,51 @@
+# Checks a pull request, and merges Dependabot's minor and patch updates that pass.
+name: Pull request
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One run at a time per pull request: a newer push replaces the active run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/checks.yml
+
+  # Major updates wait for a person.
+  merge-dependabot:
+    name: Merge Dependabot update
+    needs: checks
+    if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      # Starting `Release`: GitHub starts nothing by itself after a merge by a workflow.
+      actions: write
+    steps:
+      - uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        id: update
+      - name: Merge
+        if: contains(fromJSON('["version-update:semver-minor", "version-update:semver-patch"]'), steps.update.outputs.update-type)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        # Only the commit that was tested. No body, because a changelog in it could read as a
+        # breaking change of ours.
+        run: |
+          gh pr merge "$NUMBER" --squash --match-head-commit "$HEAD" --subject "$TITLE (#$NUMBER)" --body ""
+          gh workflow run release.yml --ref main

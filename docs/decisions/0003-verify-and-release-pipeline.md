@@ -9,15 +9,17 @@ Five workflows ran side by side on each push. The site was deployed from a secon
 ## Decision
 
 - Trunk-based: work goes straight to `main`. Only Dependabot opens pull requests.
-- [verify.yml](../../.github/workflows/verify.yml) runs all checks: types, lint, format, build, browser test, CodeQL and Trivy. A newer push replaces the active run.
-- [release.yml](../../.github/workflows/release.yml) starts when `Verify` is green on `main`. It deploys the tested files, compares the live sites with them, then creates the version. It is never cut off.
+- [checks.yml](../../.github/workflows/checks.yml) holds all checks: types, lint, format, build, browser test, CodeQL and Trivy. The two workflows below call it, so both check the same.
+- [pull-request.yml](../../.github/workflows/pull-request.yml) runs the checks on pull requests.
+- [release.yml](../../.github/workflows/release.yml) runs on every push to `main`: checks, deployment of the tested files, comparison of the live sites with them, version. A newer push stops the checks of an older run, but never a deployment.
 - semantic-release reads the commit messages: `fix` and `perf` give a patch, `feat` a minor, a breaking change a major version. It creates a tag and a GitHub release, and commits nothing.
 - make-it-happen uses the same files and names. It is private, so it has no CodeQL.
 - Actions are pinned to commits.
-- Dependabot's minor and patch updates are merged when `Verify` passes, by a job in it. Major ones wait for a person. The job also starts `Verify` on `main`, because GitHub starts nothing after a merge by a workflow.
+- Dependabot's minor and patch updates are merged when the checks pass. Major ones wait for a person. The merge job also starts `release.yml`, because GitHub starts nothing after a merge by a workflow.
 
 ## Rejected options
 
+- **Separate workflows for checks and release on `main`**: tried first. GitHub did not start the second one after a merge by a workflow, so the update was never deployed.
 - **release-please**: needs a pull request merged for each version, and a personal token for its checks.
 - **A shared repository of reusable workflows**: a third repository for two users.
 - **Copilot's approval as the gate for Dependabot**: passing tests are stronger evidence.
