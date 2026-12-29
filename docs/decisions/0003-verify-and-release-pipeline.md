@@ -14,6 +14,7 @@ Five workflows ran side by side on each push. The site was deployed from a secon
 - semantic-release reads the commit messages: `fix` and `perf` give a patch, `feat` a minor, a breaking change a major version. It creates a tag and a GitHub release, and commits nothing.
 - make-it-happen uses the same files and names. It is private, so it has no CodeQL.
 - Actions are pinned to commits.
+- Dependabot's minor and patch updates are merged when `Verify` passes, by a job in it. Major ones wait for a person. The job also starts `Verify` on `main`, because GitHub starts nothing after a merge by a workflow.
 
 ## Rejected options
 
