@@ -15,7 +15,7 @@ Five workflows ran side by side on each push. The site was deployed from a secon
 - semantic-release reads the commit messages: `fix` and `perf` give a patch, `feat` a minor, a breaking change a major version. It creates a tag and a GitHub release, and commits nothing.
 - make-it-happen uses the same files and names. It is private, so it has no CodeQL.
 - Actions are pinned to commits.
-- Dependabot's minor and patch updates are merged when the checks pass. Major ones wait for a person. The merge job also starts `release.yml`, because GitHub starts nothing after a merge by a workflow.
+- Dependabot's minor and patch updates are merged when the checks pass. Major ones wait for a person. An update of a package whose code reaches visitors is a `fix`, so it gives a patch version; those packages are the `dependencies` in `package.json`, today only Tailwind. The others are `devDependencies` and give no version. Svelte and SvelteKit are among them, because the site has no client-side code (`csr = false`). The merge job also starts `release.yml`, because GitHub starts nothing after a merge by a workflow.
 
 ## Rejected options
 

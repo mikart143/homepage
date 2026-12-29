@@ -1,6 +1,10 @@
 # Weekly, one pull request per ecosystem for minor and patch updates, and one for each major
 # update. New versions wait a week, in case one turns out to be broken or malicious.
 # Security updates ignore the schedule and the wait.
+#
+# `fix` creates a patch version. It is for packages whose code reaches visitors, which are the
+# `dependencies` in package.json. All others are `devDependencies` and get no version, also
+# Svelte and SvelteKit: they only write the HTML, as long as `csr` is off.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -10,7 +14,8 @@ updates:
     cooldown:
       default-days: 7
     commit-message:
-      prefix: build
+      prefix: fix
+      prefix-development: build
       include: scope
     groups:
       npm:
